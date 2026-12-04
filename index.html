@@ -1180,7 +1180,9 @@ function taskRow(j){
     const FIN_WORD = {log_stage: "本阶段预计结束", limit: "最晚完成", queue_limit: "最晚完成"};
     const bits = [];
     if (j.kind === "service"){
-      if (j.elapsed && j.elapsed !== "00:00:00") bits.push(`已跑 ${j.elapsed}`);
+      // 排队中的常驻服务(例如 burst 上排队的环境节点)也给预计起跑(owner 2026-12-03)
+      if (s === "PENDING") pendingBits(j, bits);
+      else if (j.elapsed && j.elapsed !== "00:00:00") bits.push(`已跑 ${j.elapsed}`);
     } else {
       if (j.finish){
         const [why, lvl] = SRC[j.finish_src] || ["", "ok"];
@@ -1201,17 +1203,7 @@ function taskRow(j){
           bits.push((pr.src === "log" || pr.src === "log_stage") ? `${pr.stage || "进度"} ${pr.step}/${pr.total}` : `${pr.step}/${pr.total} 步`);
         if (j.elapsed && j.elapsed !== "00:00:00") bits.push(`已跑 ${j.elapsed}`);
       } else if (s === "PENDING"){
-        // 排队时人最想知道的是「什么时候才轮到我起跑」。这个数来自 SLURM 的
-        // backfill 预估,实测会大幅漂移(有过低估 2.8 倍的记录),所以按最不
-        // 可靠的那一档(weak,虚线底纹)渲染,并在 title 里写明来源。
-        if (j.sched_ts){
-          const dt = j.sched_ts - Date.now()/1000;
-          bits.push(`<span class="fin weak" title="SLURM backfill 起跑预估 —— 会大幅漂移,只能当上界看">`
-            + `预计起跑 <b>${fmtStamp2(j.sched_ts)}</b>`
-            + (dt > 0 ? ` · ${dur(dt)}后` : "") + `</span>`);
-        }
-        if (j.after) bits.push(`<span class="soft">排在「${esc(j.after)}」之后</span>`);
-        else if (j.reason && j.reason !== "None") bits.push(`<span class="soft">${esc(j.reason)}</span>`);
+        pendingBits(j, bits);
       }
     }
     // 研究循环那一行:下一轮结论的预计时刻(= 它等的实验预计完成 + 约 1 小时),按浏览器本地时区显示
@@ -1227,6 +1219,20 @@ function taskRow(j){
     return `<tr><td class="tl">${esc(j.label || j.id)}</td>
       <td><span class="st ${cls}">${STATE_ZH[s] || s}</span></td>
       <td class="tx">${bits.join(" · ")}</td><td class="xc">${x}</td></tr>`;
+}
+
+// 排队时人最想知道的是「什么时候才轮到我起跑」。这个数来自 SLURM 的
+// backfill 预估,实测会大幅漂移(有过低估 2.8 倍的记录),所以按最不
+// 可靠的那一档(weak,虚线底纹)渲染,并在 title 里写明来源。
+function pendingBits(j, bits){
+  if (j.sched_ts){
+    const dt = j.sched_ts - Date.now()/1000;
+    bits.push(`<span class="fin weak" title="SLURM backfill 起跑预估 —— 会大幅漂移,只能当上界看">`
+      + `预计起跑 <b>${fmtStamp2(j.sched_ts)}</b>`
+      + (dt > 0 ? ` · ${dur(dt)}后` : "") + `</span>`);
+  }
+  if (j.after) bits.push(`<span class="soft">排在「${esc(j.after)}」之后</span>`);
+  else if (j.reason && j.reason !== "None") bits.push(`<span class="soft">${esc(j.reason)}</span>`);
 }
 
 function tasksPanel(data){
