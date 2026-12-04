@@ -1169,6 +1169,7 @@ function taskRow(j){
     // 让人一眼看出哪个数能当真 —— 而不是把四种来源混成一个看似确定的时刻。
     const SRC = {
       step:  ["按实测步进节奏",   "best"],
+      chain_step: ["按实测步进节奏;后面的成员按同一节奏", "ok"],
       hist:  ["按同类作业实测时长", "ok"],
       chain: ["前序完成 + 本任务时长", "ok"],
       log:   ["按日志里当前阶段的实测节奏(之后若还有阶段会更晚)", "ok"],
@@ -1199,7 +1200,10 @@ function taskRow(j){
       }
       if (s === "RUNNING"){
         const pr = j.progress;
-        if (pr && pr.step != null)
+        // 串行作业(chain):步数是当前成员的,预计完成是整个作业的(推送端把后面成员的步数按同一节奏加上)
+        if (pr && pr.step != null && pr.member)
+          bits.push(`成员 ${pr.member_i}/${pr.members} ${esc(pr.member)} ${pr.step}/${pr.total} 步`);
+        else if (pr && pr.step != null)
           bits.push((pr.src === "log" || pr.src === "log_stage") ? `${pr.stage || "进度"} ${pr.step}/${pr.total}` : `${pr.step}/${pr.total} 步`);
         if (j.elapsed && j.elapsed !== "00:00:00") bits.push(`已跑 ${j.elapsed}`);
       } else if (s === "PENDING"){
